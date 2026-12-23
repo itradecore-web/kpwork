@@ -80,7 +80,13 @@ body{background:radial-gradient(ellipse at 70% 0%,#22251c24,transparent 42%),var
 @media(max-width:900px){.hero-inner{gap:28px}.hero{min-height:560px}.hero-card .chart{height:200px}}
 @media(max-width:720px){.hero-photo{background-position:65% center}.hero-inner{padding-top:52px;padding-bottom:50px;gap:32px}.hero h1{font-size:52px}.hero-card{background:#111719ed}.hero-card .chart{height:190px}.section{padding:65px 0}.nav{height:70px}.ticker{padding:14px 20px;justify-content:space-between}.ticker span{font-size:12px}.notice{font-size:11px}.section .grid .card{padding:24px}.hero .actions{gap:10px}.hero-stats{gap:8px}.hero-stats small{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.chart-line{stroke-dashoffset:0}.reveal-ready{opacity:1;transform:none}}
-</style></head><body><div id="app"></div><div id="toast" role="status"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script>const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+</style></head><body><div id="app"></div><div id="toast" role="status"></div><script>// Public browser configuration for the KapitalWerk sandbox.
+// Never put a secret/service role key or wallet private key here.
+window.KW_CONFIG = {
+  url: 'https://pdupsvrzumjwlwuqdqaz.supabase.co',
+  publishableKey: 'sb_publishable__jusu0C0coDPzJ5xXfhXQA_tq58EnZX'
+};
+</script><script>const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial={name:'Demo Investor',email:'investor@example.test',country:'Germany (demo)',phone:'',capital:10000,pnl:220,cash:500,tx:[{id:'SIM-001',type:'Deposit',amount:10500,network:'BEP20',status:'Completed',date:'2026-07-01'},{id:'SIM-002',type:'Investment',amount:10000,network:'Internal',status:'Completed',date:'2026-07-01'}],months:[{month:'2026-07',rate:1.2,amount:120},{month:'2026-08',rate:1.8,amount:180},{month:'2026-09',rate:-1.5,amount:-150},{month:'2026-10',rate:0,amount:0},{month:'2026-11',rate:0.7,amount:70}],tickets:[],audit:[],mfa:false};
 let state=structuredClone(initial)
 let lang=localStorage.getItem('kw-lang')||'en',role='public',page='Overview',menu=false;
@@ -132,8 +138,9 @@ const status=s=>'<span class="status '+(s==='pending'||s==='open'?'pending':s===
 const shortDate=s=>esc(s?String(s).slice(0,10):'—');
 function dataTable(head,rows){return '<div class="table-wrap"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+head.length+'" class="muted">'+t('No records yet','Keine Einträge')+'</td></tr>')+'</tbody></table></div>'}
 function title(p,desc=''){return '<div class="page-title"><div><h1>'+labelFor(p)+'</h1><p>'+desc+'</p></div>'+action(t('Refresh','Aktualisieren'),'reloadPage()','plain')+'</div>'}
-function configured(){let c=window.KW_CONFIG;return c&&c.url&&!c.url.includes('YOUR-')&&c.publishableKey&&!c.publishableKey.includes('YOUR-')&&window.supabase}
-function initDB(){if(!configured())throw Error(t('Configure the Supabase project URL and publishable key in config.js first.','Konfigurieren Sie zuerst Supabase-URL und öffentlichen Schlüssel in config.js.'));if(!db)db=window.supabase.createClient(window.KW_CONFIG.url,window.KW_CONFIG.publishableKey);return db}
+let clientLoading=true;
+function configured(){let c=window.KW_CONFIG;return Boolean(c&&c.url&&!c.url.includes('YOUR-')&&c.publishableKey&&!c.publishableKey.includes('YOUR-')&&typeof window.supabase?.createClient==='function')}
+function initDB(){if(!configured())throw Error(t('Supabase client is not available yet. Refresh or check whether the CDN is blocked.','Supabase-Client nicht verfügbar. Prüfen Sie die Verbindung.'));if(!db)db=window.supabase.createClient(window.KW_CONFIG.url,window.KW_CONFIG.publishableKey);return db}
 async function result(promise){let {data,error}=await promise;if(error)throw Error(error.message);return data}
 async function rpc(name,args={}){return result(initDB().rpc(name,args))}
 async function read(table,filter={},limit=200){let q=initDB().from(table).select('*').order(table==='kw_allocations'?'settlement_id':'created_at',{ascending:false}).limit(limit);for(let [k,v] of Object.entries(filter))q=q.eq(k,v);return result(q)}
@@ -143,7 +150,7 @@ function enter(r){showLogin(r);if(configured())run(async()=>{let session=await r
 function home(){role='public';render();window.scrollTo(0,0)}
 function go(p){if(!profileData){showLogin('investor');return}page=p;menu=false;viewData={};render();window.scrollTo(0,0);reloadPage()}
 function switchMode(mode){authMode=mode;portalError='';render()}
-function login(){return note()+'<header class="top"><div class="wrap nav">'+brand()+'<div class="actions">'+language()+action(t('Website','Website'),'home()','plain')+'</div></div></header><div class="login"><div class="card"><h2>'+t(authMode==='signup'?'Create account':authMode==='reset'?'Reset password':requestedRole==='admin'?'Administrator login':'Investor login',authMode==='signup'?'Konto erstellen':authMode==='reset'?'Passwort zurücksetzen':'Anmelden')+'</h2>'+alert(t('Sandbox system. Use test accounts only. Never send real funds.','Sandbox-System. Nur Testkonten. Kein echtes Geld.'))+(portalError?alert(esc(portalError)):'')+(!configured()?alert(t('Backend not configured. Edit config.js after creating Supabase.','Backend nicht konfiguriert. config.js nach der Einrichtung bearbeiten.')):'')+form('authSubmit(event)',field(t('Email','E-Mail'),'email','email','required autocomplete="email"')+(authMode==='reset'?'':field(t('Password','Passwort'),'password','password','required minlength="12" autocomplete="'+(authMode==='signup'?'new-password':'current-password')+'"'))+(authMode==='signup'?field(t('Full name','Name'),'signupName','text','required maxlength="80"')+field(t('Country','Land'),'country','text','maxlength="80"')+field(t('Referral code (optional)','Empfehlungscode (optional)'),'referral','text','maxlength="40"'):'')+submit(t(authMode==='signup'?'Create account':authMode==='reset'?'Send reset link':'Sign in',authMode==='signup'?'Konto erstellen':authMode==='reset'?'Link senden':'Anmelden')))+'<div class="actions" style="flex-wrap:wrap">'+action(t('Create account','Konto erstellen'),"switchMode('signup')",'plain')+action(t('Forgot password','Passwort vergessen'),"switchMode('reset')",'plain')+action(t('Sign in','Anmelden'),"switchMode('signin')",'plain')+'</div></div></div>'}
+function login(){return note()+'<header class="top"><div class="wrap nav">'+brand()+'<div class="actions">'+language()+action(t('Website','Website'),'home()','plain')+'</div></div></header><div class="login"><div class="card"><h2>'+t(authMode==='signup'?'Create account':authMode==='reset'?'Reset password':requestedRole==='admin'?'Administrator login':'Investor login',authMode==='signup'?'Konto erstellen':authMode==='reset'?'Passwort zurücksetzen':'Anmelden')+'</h2>'+alert(t('Sandbox system. Use test accounts only. Never send real funds.','Sandbox-System. Nur Testkonten. Kein echtes Geld.'))+(portalError?alert(esc(portalError)):'')+(!configured()?alert(t('Supabase client is loading or blocked. If this persists, refresh and check your internet connection.','Supabase-Client wird geladen oder ist blockiert. Bitte Verbindung prüfen.')):'')+form('authSubmit(event)',field(t('Email','E-Mail'),'email','email','required autocomplete="email"')+(authMode==='reset'?'':field(t('Password','Passwort'),'password','password','required minlength="12" autocomplete="'+(authMode==='signup'?'new-password':'current-password')+'"'))+(authMode==='signup'?field(t('Full name','Name'),'signupName','text','required maxlength="80"')+field(t('Country','Land'),'country','text','maxlength="80"')+field(t('Referral code (optional)','Empfehlungscode (optional)'),'referral','text','maxlength="40"'):'')+submit(t(authMode==='signup'?'Create account':authMode==='reset'?'Send reset link':'Sign in',authMode==='signup'?'Konto erstellen':authMode==='reset'?'Link senden':'Anmelden')))+'<div class="actions" style="flex-wrap:wrap">'+action(t('Create account','Konto erstellen'),"switchMode('signup')",'plain')+action(t('Forgot password','Passwort vergessen'),"switchMode('reset')",'plain')+action(t('Sign in','Anmelden'),"switchMode('signin')",'plain')+'</div></div></div>'}
 function authSubmit(e){e.preventDefault();const email=value('email'),password=value('password'),nm=value('signupName'),country=value('country'),referral=value('referral');run(async()=>{
  let client=initDB();
  if(authMode==='reset'){await result(client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}));toast(t('If the email exists, a reset link will be sent.','Falls die E-Mail existiert, wird ein Link gesendet.'));return}
@@ -233,7 +240,27 @@ function render(){document.documentElement.lang=lang;$('app').innerHTML=role==='
 function recovery(){role='login';authMode='signin';$('app').innerHTML=note()+'<div class="login"><div class="card"><h2>Set new password</h2>'+form('changePassword(event)',field('New password','newPassword','password','required minlength="12"')+submit('Update password'))+'</div></div>'}
 function changePassword(e){e.preventDefault();let newPassword=value('newPassword');run(async()=>{await result(initDB().auth.updateUser({password:newPassword}));await result(initDB().auth.signOut());role='login';authMode='signin';toast('Password changed; sign in again.')})}
 render();
-if(configured()){
- let client=initDB();client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){setTimeout(recovery,0)}else if(event==='SIGNED_OUT'){currentUser=null;profileData=null;role='public';render()}})
+async function loadSupabaseClient(){
+  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];
+  for(const source of sources){
+    if(configured())break;
+    try{
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        const timeout=setTimeout(()=>{script.remove();reject(new Error('CDN timeout'))},12000);
+        script.src=source;script.async=true;
+        script.onload=()=>{clearTimeout(timeout);if(typeof window.supabase?.createClient==='function')resolve();else reject(new Error('Invalid CDN response'))};
+        script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('CDN unavailable'))};
+        document.head.appendChild(script);
+      });
+    }catch(error){console.warn('Supabase sandbox client load failed:',error.message)}
+  }
+  clientLoading=false;
+  if(configured()){
+    const client=initDB();
+    client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){setTimeout(recovery,0)}else if(event==='SIGNED_OUT'){currentUser=null;profileData=null;role='public';render()}});
+  }
+  if(role==='login')render();
 }
+loadSupabaseClient();
 </script></body></html>
